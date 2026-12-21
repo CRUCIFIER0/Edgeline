@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>(function(){try{var m=/(?:^|;\s*)ob_theme=(light|dark)(?:;|$)/.exec(document.cookie);var t=m?m[1]:(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t;}catch(e){}})();</script>
+<title>Auto Paper · Order Block</title>
+<style>@media (prefers-reduced-motion: no-preference){@view-transition{navigation:auto}}</style>
+<link rel="stylesheet" href="/vendor/fonts.css">
+<link rel="stylesheet" href="/theme-ob.css">
+<link rel="stylesheet" href="/web/pages.css">
+<style>
+  .ap { grid-template-columns: 340px minmax(0, 1fr); align-items: start; }
+  .ap-side { position: sticky; top: 14px; display: grid; gap: 14px; }
+  .ap-main { display: grid; gap: 14px; min-width: 0; }
+  .banner { font-size: 12.5px; padding: 9px 12px; border-radius: 8px; border: 1px solid rgba(255,176,32,.35); background: rgba(255,176,32,.06); color: var(--ink-2); margin-bottom: 12px; }
+  .power { display: flex; align-items: center; gap: 12px; }
+  .power b { font: 700 15px var(--f-ui); }
+  .power p { margin: 3px 0 0; font-size: 12px; color: var(--ink-3); }
+  .sw { position: relative; width: 46px; height: 26px; flex: none; border-radius: 13px; background: #243044; border: 0; cursor: pointer; transition: background .15s; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .sw.on { background: var(--bullc); } .sw.on::after { left: 23px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); margin-right: 6px; }
+  .dot.live { background: var(--bullc); box-shadow: 0 0 0 0 rgba(25,229,140,.6); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 7px rgba(25,229,140,0); } 100% { box-shadow: 0 0 0 0 rgba(25,229,140,0); } }
+  .checks { display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; color: var(--ink-2); text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .checks label { flex-direction: row; align-items: center; gap: 8px; font: 500 12.5px var(--f-ui); text-transform: none; letter-spacing: 0; color: var(--ink-2); }
+  .checks input { width: auto !important; }
+  .how { font-size: 12px; color: var(--ink-2); line-height: 1.6; margin: 0; padding-left: 16px; }
+  .how li { margin-bottom: 4px; }
+  .act { font: 700 9.5px/1 var(--f-ui); letter-spacing: .06em; padding: 4px 6px; border-radius: 4px; border: 1px solid #2A3850; }
+  .act.PLACED { color: var(--bullc); border-color: rgba(25,229,140,.45); }
+  .act.SKIPPED { color: var(--ink-3); }
+  .act.CANCELLED { color: var(--amb); border-color: rgba(255,176,32,.5); }
+  td.why { white-space: normal; min-width: 260px; color: var(--ink-2); }
+  .reason { font: 700 9.5px/1 var(--f-ui); letter-spacing: .06em; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .engpick { margin: 4px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-2); padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(25,229,140,.3); background: rgba(25,229,140,.05); }
+  .engpick b { color: var(--ink-1, inherit); }
+  .also { display: grid; gap: 6px; margin-top: 8px; }
+  .also .warn { font-size: 11.5px; line-height: 1.45; color: var(--ink-3, #8a94a6); margin: 0; }
+  form.engine-mode > :not(:first-child):not(:last-child) { opacity: .45; }   /* order-block rules: not used in engine mode */
+  .act.CLOSED { color: var(--amb); border-color: rgba(255,176,32,.5); }
+  @media (max-width: 1100px) { .ap { grid-template-columns: 1fr; } .ap-side { position: static; } .split { grid-template-columns: 1fr; } }
+</style>
+<script defer src="/nav-rail.js"></script>
+<script defer src="/web/nav-extra.js"></script>
+<script defer src="/web/auto.js"></script>
+</head>
+<body class="has-ob-rail">
+<main class="pg">
+  <div class="pg-head"><h1>Auto Paper</h1><span class="sub">Paper traded automatically on live Upstox prices: the strategy engine's pick, or every order-block suggestion · its own account · no real money</span></div>
+  <div class="banner" id="banner" hidden></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid ap" style="margin-top:14px">
+    <aside class="ap-side">
+      <section class="card">
+        <div class="power"><button class="sw" id="power" aria-label="Auto trading on or off"></button>
+          <div><b id="powerT">—</b><p id="powerS"></p></div></div>
+      </section>
+      <section class="card">
+        <h2>Rules</h2>
+        <form class="form" id="rules" autocomplete="off">
+          <div class="wide checks"><span class="muted" style="font:600 10px var(--f-ui);letter-spacing:.1em;text-transform:uppercase">What to trade</span>
+            <label><input type="radio" name="mode" value="engine"> ⚙ Follow the strategy engine's pick</label>
+            <label><input type="radio" name="mode" value="orderblocks"> 🎯 Order-block suggestions (alerts)</label>
+            <p class="engpick" id="engPick" hidden></p>
+            <div class="also" id="alsoBox" hidden></div></div>
+          <div class="wide checks ob-only"><span class="muted" style="font:600 10px var(--f-ui);letter-spacing:.1em;text-transform:uppercase">Take these suggestions</span>
+            <label><input type="checkbox" name="t_IN_ZONE"> 🎯 In zone: price is inside the order block</label>
+            <label><input type="checkbox" name="t_APPROACHING_OB"> ⚡ Approaching: limit waits at the block's edge</label></div>
+          <label>Risk / trade ₹<input name="riskRs" type="number" step="100" min="1"></label>
+          <label>Target (R)<input name="targetR" type="number" step="0.25" min="0.5" max="10"></label>
+          <label>Max open<input name="maxOpen" type="number" step="1" min="0"></label>
+          <label>Max trades / day<input name="maxPerDay" type="number" step="1" min="0"></label>
+          <label>Daily loss stop ₹<input name="dailyLossRs" type="number" step="500" min="0"></label>
+          <label>No new after<input name="noNewAfter" type="time" min="09:15" max="15:20"></label>
+          <label>Cancel unfilled after (min)<input name="pendingTimeoutMin" type="number" step="5" min="0"></label>
+          <label>Min block quality<input name="minQuality" type="number" step="5" min="0" max="100"></label>
+          <div class="wide checks"><span class="muted" style="font:600 10px var(--f-ui);letter-spacing:.1em;text-transform:uppercase">Protect open profit (0 = off)</span></div>
+          <label title="Once the trade is up this many R, move the stop to the entry price">Breakeven at (R)<input name="beAtR" type="number" step="0.25" min="0" max="10"></label>
+          <label title="Once the trade is up this many R, start trailing the stop">Trail after (R)<input name="trailAfterR" type="number" step="0.25" min="0" max="10"></label>
+          <label title="How far behind the best price the trailing stop sits">Trail distance (R)<input name="trailR" type="number" step="0.25" min="0.1" max="10"></label>
+          <p class="wide muted" style="margin:0;font-size:11.5px;line-height:1.45">Backtest, one year of these setups: of trades that reached +1R, 80% went on to the target. Breakeven at +1R saved some losers but cut more winners, about −0.02R per trade on net. Off by default.</p>
+          <div class="wide checks">
+            <label><input type="checkbox" name="skipCaution"> Skip caution setups (after 14:30, against VWAP)</label>
+            <label><input type="checkbox" name="cancelOnFlip"> Cancel a waiting order if the stock's flow flips</label></div>
+          <div class="wide" style="display:flex;gap:8px;align-items:center">
+            <button class="btn pri" type="submit">Save rules</button><span class="msg" id="rMsg"></span></div>
+        </form>
+      </section>
+      <section class="card">
+        <h2>How it trades</h2>
+        <ol class="how" id="howEngine" hidden>
+          <li>The <a href="/app/engine">strategy engine</a> picks the strategy with the strongest proven edge (or cash).</li>
+          <li>This account copies that strategy's paper book: the same stocks or NIFTY, the same side, sized to this account's equity, bought and sold at live prices within seconds of the strategy's own trades.</li>
+          <li>Positions are held as long as the strategy holds them (overnight for swing strategies); when the pick changes or goes to cash, what no longer belongs is closed.</li>
+          <li>Strategies ticked under <i>Also copy</i> are copied the same way, at full size, on top of the pick, whether or not the engine rates them.</li>
+          <li>Order-block alerts are ignored in this mode; the rules below apply to order-block mode only. Closed trades go to the <a href="/app/journal?mode=paper">journal</a> tagged <i>auto</i>.</li>
+        </ol>
+        <ol class="how" id="howOB">
+          <li>A suggestion arrives (the same alert the terminal shows).</li>
+          <li>It places a <b>limit</b> at the block's near edge, the <b>stop</b> at the plan's invalidation and the <b>target</b> at your R multiple: the chart page's plan.</li>
+          <li>Quantity = risk ÷ (entry − stop), cut to fit 5× free cash.</li>
+          <li>If breakeven or trailing is set, the stop only ever tightens: to the entry once the trade is up that many R, then a fixed R behind the best price. Exits show as <i>BREAKEVEN</i> or <i>TRAIL</i>.</li>
+          <li>Fills, stops and targets run like manual paper trades; everything is squared off at 15:20. Closed trades go to the <a href="/app/journal?mode=paper">journal</a> tagged <i>auto</i>.</li>
+        </ol>
+      </section>
+      <section class="card">
+        <h2>Account</h2>
+        <form class="form" id="resetForm"><label>Starting capital ₹<input name="capital" type="number" step="10000" min="10000" value="1000000"></label>
+          <div style="display:flex;align-items:end"><button class="btn danger" type="submit">Reset</button></div></form>
+      </section>
+    </aside>
+    <div class="ap-main">
+      <section class="card"><h2>Open positions <small id="nOpen"></small></h2><div class="tw"><table class="t" id="openT"></table></div></section>
+      <section class="card"><h2>Waiting orders <small id="nPend"></small></h2><div class="tw"><table class="t" id="pendT"></table></div></section>
+      <div class="split">
+        <section class="card"><h2>By suggestion type</h2><div class="tw"><table class="t" id="kindT"></table></div></section>
+        <section class="card"><h2>By day</h2><div class="tw"><table class="t" id="dayT"></table></div></section>
+      </div>
+      <section class="card"><h2>Robot log <small>every suggestion: taken or skipped, and why</small></h2><div class="tw"><table class="t" id="logT"></table></div></section>
+      <section class="card"><h2>Trade history</h2><div class="tw"><table class="t" id="histT"></table></div></section>
+    </div>
+  </div>
+  <p class="foot">Paper trading only. Results are simulated fills on live prices with estimated charges, so real fills and slippage will differ. Not investment advice.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>(function(){try{var m=/(?:^|;\s*)ob_theme=(light|dark)(?:;|$)/.exec(document.cookie);var t=m?m[1]:(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t;}catch(e){}})();</script>
+<title>Trade Journal · Order Block</title>
+<style>@media (prefers-reduced-motion: no-preference){@view-transition{navigation:auto}}</style>
+<link rel="stylesheet" href="/vendor/fonts.css">
+<link rel="stylesheet" href="/theme-ob.css">
+<link rel="stylesheet" href="/web/pages.css">
+<style>
+  .jr { grid-template-columns: 360px minmax(0, 1fr); align-items: start; }
+  .jr-side { position: sticky; top: 14px; display: grid; gap: 14px; }
+  .jr-main { display: grid; gap: 14px; min-width: 0; }
+  #equity { width: 100%; height: 170px; display: block; }
+  .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+  .groups .card { padding: 12px; background: #070A0F; }
+  .flag { font-size: 10px; margin-left: 6px; }
+  td .note { color: var(--ink-3); max-width: 260px; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
+  .setupchips { display: flex; gap: 4px; flex-wrap: wrap; }
+  @media (max-width: 1000px) { .jr { grid-template-columns: 1fr; } .jr-side { position: static; } }
+</style>
+<script defer src="/nav-rail.js"></script>
+<script defer src="/web/nav-extra.js"></script>
+<script defer src="/web/journal.js"></script>
+</head>
+<body class="has-ob-rail">
+<main class="pg">
+  <div class="pg-head"><h1>Trade Journal</h1><span class="sub">Your trades, each with the setup as the terminal saw it when you logged it</span>
+    <span class="sp"></span>
+    <div class="seg" id="modeSeg" role="group" aria-label="Show trades" style="min-width:240px">
+      <button type="button" data-mode="all" class="on long">ALL</button><button type="button" data-mode="real" class="long">REAL</button><button type="button" data-mode="paper" class="long">PAPER</button>
+    </div></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid jr" style="margin-top:14px">
+    <aside class="jr-side">
+      <section class="card">
+        <h2 id="formTitle">Log a trade</h2>
+        <form class="form" id="tradeForm" autocomplete="off">
+          <label class="wide">Symbol<input id="f_symbol" name="symbol" required placeholder="e.g. BHEL" list="symList"></label>
+          <datalist id="symList"></datalist>
+          <div class="wide seg" role="group" aria-label="Side">
+            <button type="button" data-side="LONG" class="long on">LONG</button>
+            <button type="button" data-side="SHORT" class="short">SHORT</button>
+          </div>
+          <label>Quantity<input name="qty" type="number" step="any" min="0" required></label>
+          <label>Entry ₹<input name="entry_price" type="number" step="any" min="0" required></label>
+          <label>Stop ₹<input name="stop_price" type="number" step="any" min="0"></label>
+          <label>Target ₹<input name="target_price" type="number" step="any" min="0"></label>
+          <label>Exit ₹ <small style="text-transform:none;letter-spacing:0">(blank = open)</small><input name="exit_price" type="number" step="any" min="0"></label>
+          <label>Charges ₹<input name="charges" type="number" step="any" min="0" placeholder="0"></label>
+          <label class="wide">Tags<input name="tags" placeholder="e.g. ob-retest, news, revenge"></label>
+          <label class="wide">Why I took it<textarea name="notes"></textarea></label>
+          <div class="wide preview" id="preview">The setup (flow, order block, rules) is saved automatically with the trade.</div>
+          <div class="wide" style="display:flex;gap:8px;align-items:center">
+            <button class="btn pri" type="submit" id="saveBtn">Save trade</button>
+            <button class="btn ghost" type="button" id="cancelEdit" hidden>Cancel edit</button>
+            <span class="msg" id="formMsg"></span>
+          </div>
+        </form>
+      </section>
+    </aside>
+    <div class="jr-main">
+      <section class="card"><h2>Open trades <small id="openCount"></small></h2><div class="tw"><table class="t" id="openTable"></table></div></section>
+      <section class="card"><h2>Equity <small>net P&amp;L of closed trades</small></h2><canvas id="equity"></canvas></section>
+      <section class="card"><h2>Closed trades <small id="closedCount"></small></h2><div class="tw"><table class="t" id="closedTable"></table></div></section>
+      <section class="card"><h2>What works for you <small>closed trades, grouped by the setup at entry · faded rows have under 5 trades</small></h2><div class="groups" id="groups"></div></section>
+    </div>
+  </div>
+  <p class="foot">Stored only on this computer (data/journal.db). P&amp;L uses the prices you enter, minus charges. R = P&amp;L ÷ (entry−stop × qty).</p>
+</main>
+</body>
+</html>

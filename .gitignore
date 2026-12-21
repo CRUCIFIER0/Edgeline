@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.sqlite
+*.log
+.DS_Store
+.claude/settings.local.json

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>(function(){try{var m=/(?:^|;\s*)ob_theme=(light|dark)(?:;|$)/.exec(document.cookie);var t=m?m[1]:(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t;}catch(e){}})();</script>
+<title>Chart · Order Block</title>
+<style>@media (prefers-reduced-motion: no-preference){@view-transition{navigation:auto}}</style>
+<link rel="stylesheet" href="/vendor/fonts.css">
+<link rel="stylesheet" href="/theme-ob.css">
+<link rel="stylesheet" href="/web/stock.css">
+<script defer src="/nav-rail.js"></script>
+<script defer src="/web/nav-extra.js"></script>
+<script defer src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script defer src="/web/stock.js"></script>
+</head>
+<body class="has-ob-rail">
+<main class="sk">
+  <header class="sk-head">
+    <a class="sk-back" href="/app/orderblock" aria-label="Back to Order Block">←</a>
+    <div class="sk-id">
+      <div class="sk-sym"><span id="sym">—</span><span class="sk-tag" id="sideTag"></span></div>
+      <div class="sk-name" id="name"></div>
+    </div>
+    <div class="sk-px">
+      <b id="ltp">—</b>
+      <span id="chg"></span>
+    </div>
+    <div class="sk-chips" id="chips"></div>
+    <div class="sk-actions">
+      <div class="sk-tf" role="group" aria-label="Candle interval">
+        <button data-tf="1">1m</button><button data-tf="3" class="on">3m</button><button data-tf="5">5m</button><button data-tf="15">15m</button>
+      </div>
+      <button class="sk-btn" id="copyBtn" title="Copy symbol">Copy</button>
+      <a class="sk-btn" id="upstoxBtn" target="_blank" rel="noopener noreferrer" title="Open in Upstox">Upstox ↗</a>
+    </div>
+  </header>
+
+  <div class="sk-grid">
+    <section class="sk-chartcard">
+      <div class="sk-chart-wrap">
+        <div id="chart"></div>
+        <canvas id="obLayer"></canvas>
+        <div class="sk-empty" id="chartEmpty" hidden>No candles for this session yet.</div>
+      </div>
+      <div class="sk-legend">
+        <span><i class="bx bull"></i>Bullish order block</span>
+        <span><i class="bx bear"></i>Bearish order block</span>
+        <span><i class="bx key"></i>Suggested zone</span>
+        <span><i class="ln vwap"></i>VWAP</span>
+        <span><i class="ln poc"></i>POC</span>
+        <span><i class="ln prev"></i>Prev close</span>
+        <span><i class="ln stop"></i>Stop</span>
+        <span><i class="ln tgt"></i>Targets</span>
+      </div>
+      <div class="sk-obs">
+        <h3>Order blocks this session <small id="obCount"></small></h3>
+        <table id="obTable"></table>
+      </div>
+    </section>
+
+    <aside class="sk-plan" id="plan">
+      <div class="sk-loading">Loading…</div>
+    </aside>
+  </div>
+  <p class="sk-foot">Rule-based reference levels for manual review only, not investment advice or a recommendation to trade.
+    Order blocks come from this session's 3-minute candles; levels move as new candles close.</p>
+</main>
+</body>
+</html>

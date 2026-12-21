@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>(function(){try{var m=/(?:^|;\s*)ob_theme=(light|dark)(?:;|$)/.exec(document.cookie);var t=m?m[1]:(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t;}catch(e){}})();</script>
+<title>Paper Trading · Order Block</title>
+<style>@media (prefers-reduced-motion: no-preference){@view-transition{navigation:auto}}</style>
+<link rel="stylesheet" href="/vendor/fonts.css">
+<link rel="stylesheet" href="/theme-ob.css">
+<link rel="stylesheet" href="/web/pages.css">
+<style>
+  .pp { grid-template-columns: 360px minmax(0, 1fr); align-items: start; }
+  .pp-side { position: sticky; top: 14px; display: grid; gap: 14px; }
+  .pp-main { display: grid; gap: 14px; min-width: 0; }
+  .banner { font-size: 12.5px; padding: 9px 12px; border-radius: 8px; border: 1px solid rgba(255,176,32,.35); background: rgba(255,176,32,.06); color: var(--ink-2); margin-bottom: 12px; }
+  .ltpline { display: flex; justify-content: space-between; font: 600 12px var(--f-num); color: var(--ink-2); }
+  .calc { font-size: 12px; color: var(--ink-2); line-height: 1.75; }
+  .calc b { font-family: var(--f-num); color: var(--ink); }
+  td input.mini { width: 84px; background: #04060A; border: 1px solid #243044; color: var(--ink); border-radius: 5px; padding: 4px 6px; font: 12px var(--f-num); }
+  .reason { font: 700 9.5px/1 var(--f-ui); letter-spacing: .06em; }
+  @media (max-width: 1000px) { .pp { grid-template-columns: 1fr; } .pp-side { position: static; } }
+</style>
+<script defer src="/nav-rail.js"></script>
+<script defer src="/web/nav-extra.js"></script>
+<script defer src="/web/paper.js"></script>
+</head>
+<body class="has-ob-rail">
+<main class="pg">
+  <div class="pg-head"><h1>Paper Trading</h1><span class="sub" id="sub">Simulated orders on live Upstox prices · no real money</span></div>
+  <div class="banner" id="banner" hidden></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid pp" style="margin-top:14px">
+    <aside class="pp-side">
+      <section class="card">
+        <h2>New order</h2>
+        <form class="form" id="ticket" autocomplete="off">
+          <label class="wide">Symbol<input name="symbol" id="t_symbol" required placeholder="e.g. BHEL" list="symList"></label>
+          <datalist id="symList"></datalist>
+          <div class="wide ltpline"><span id="t_ltp">LTP —</span><a id="t_chart" href="#" hidden>chart →</a></div>
+          <div class="wide seg" role="group" aria-label="Side">
+            <button type="button" data-side="LONG" class="long on">BUY / LONG</button>
+            <button type="button" data-side="SHORT" class="short">SELL / SHORT</button>
+          </div>
+          <div class="wide seg" role="group" aria-label="Order type" id="typeSeg">
+            <button type="button" data-type="LIMIT" class="on long">LIMIT</button>
+            <button type="button" data-type="MARKET" class="long">MARKET</button>
+          </div>
+          <label>Quantity<input name="qty" type="number" step="1" min="1" required></label>
+          <label id="limitWrap">Limit ₹<input name="limit_price" type="number" step="any" min="0"></label>
+          <label>Stop ₹<input name="stop_price" type="number" step="any" min="0"></label>
+          <label>Target ₹<input name="target_price" type="number" step="any" min="0"></label>
+          <label class="wide">Size by risk ₹ <small style="text-transform:none;letter-spacing:0">(fills quantity from entry − stop)</small>
+            <input id="riskRs" type="number" step="100" min="0" placeholder="e.g. 1000"></label>
+          <div class="wide calc" id="calc"></div>
+          <label class="wide">Note<input name="note" placeholder="why this trade"></label>
+          <div class="wide" style="display:flex;gap:8px;align-items:center">
+            <button class="btn pri" type="submit" id="placeBtn">Place paper order</button>
+            <span class="msg" id="tMsg"></span>
+          </div>
+        </form>
+      </section>
+      <section class="card">
+        <h2>Account</h2>
+        <p class="muted" style="font-size:12px;margin:0 0 10px">Intraday rules: positions may use up to <span id="lev">5</span>× free cash; pending orders expire and positions are squared off at 15:20 IST. Charges are estimated (brokerage, STT, exchange, GST, stamp).</p>
+        <form class="form" id="resetForm"><label>Starting capital ₹<input name="capital" type="number" step="10000" min="10000" value="1000000"></label>
+          <div style="display:flex;align-items:end"><button class="btn danger" type="submit">Reset account</button></div></form>
+      </section>
+    </aside>
+    <div class="pp-main">
+      <section class="card"><h2>Open positions <small id="nOpen"></small></h2><div class="tw"><table class="t" id="openT"></table></div></section>
+      <section class="card"><h2>Pending orders <small id="nPend"></small></h2><div class="tw"><table class="t" id="pendT"></table></div></section>
+      <section class="card"><h2>History <small>closed, cancelled and expired · closed trades are also in the <a href="/app/journal?mode=paper">journal</a></small></h2><div class="tw"><table class="t" id="histT"></table></div></section>
+    </div>
+  </div>
+</main>
+</body>
+</html>

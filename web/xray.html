@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>(function(){try{var m=/(?:^|;\s*)ob_theme=(light|dark)(?:;|$)/.exec(document.cookie);var t=m?m[1]:(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.setAttribute('data-theme',t);document.documentElement.style.colorScheme=t;}catch(e){}})();</script>
+<title>Market X-Ray · Order Block</title>
+<style>@media (prefers-reduced-motion: no-preference){@view-transition{navigation:auto}}</style>
+<link rel="stylesheet" href="/vendor/fonts.css">
+<link rel="stylesheet" href="/theme-ob.css">
+<link rel="stylesheet" href="/web/pages.css">
+<style>
+  .tone { border-radius: 12px; padding: 16px 18px; border: 1px solid #243044; margin-bottom: 14px;
+    background: linear-gradient(90deg, rgba(255,255,255,.03), transparent); }
+  .tone.up { border-color: rgba(25,229,140,.45); background: linear-gradient(90deg, rgba(25,229,140,.1), transparent 70%); }
+  .tone.dn { border-color: rgba(255,59,92,.45); background: linear-gradient(90deg, rgba(255,59,92,.1), transparent 70%); }
+  .tone .k { font: 700 10px/1 var(--f-ui); letter-spacing: .14em; color: var(--ink-3); text-transform: uppercase; }
+  .tone .h { font: 700 24px/1.1 var(--f-ui); margin: 8px 0 6px; }
+  .tone.up .h { color: var(--bullc); } .tone.dn .h { color: var(--bearc); }
+  .tone p { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.5; }
+  .xr { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .s4 { grid-column: span 4; } .s6 { grid-column: span 6; } .s8 { grid-column: span 8; } .s12 { grid-column: span 12; } .s3 { grid-column: span 3; }
+  .idx { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .idx b { font: 600 22px var(--f-num); }
+  .idx span { font: 600 13px var(--f-num); }
+  .idx-meta { display: flex; gap: 12px; flex-wrap: wrap; font: 11px var(--f-num); color: var(--ink-3); margin: 6px 0 8px; }
+  canvas.spark { width: 100%; height: 110px; display: block; }
+  .bd { display: flex; justify-content: space-between; font: 600 12px var(--f-num); margin: 8px 0 4px; }
+  .secrow { display: grid; grid-template-columns: 110px 1fr 60px 44px; align-items: center; gap: 8px; font-size: 12px; padding: 3px 0; }
+  .secrow .nm { color: var(--ink-2); text-transform: uppercase; font-size: 10.5px; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .secrow .track { position: relative; height: 10px; background: #0E141D; border-radius: 3px; }
+  .secrow .track i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+  .secrow .track .mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #2A3850; }
+  .secrow .v { text-align: right; font-family: var(--f-num); }
+  .secrow .a { text-align: right; font-family: var(--f-num); color: var(--ink-3); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .two h3 { font: 700 10px/1 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; margin: 0 0 6px; }
+  .mini { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .mini td { padding: 5px 4px; border-bottom: 1px solid #111823; white-space: nowrap; font-family: var(--f-num); }
+  .mini td:first-child { font-family: var(--f-ui); font-weight: 700; }
+  .mini a { text-decoration: none; } .mini a:hover { text-decoration: underline; }
+  canvas#breadth { width: 100%; height: 120px; display: block; margin-top: 8px; }
+  @media (max-width: 1100px) { .s4, .s3 { grid-column: span 6; } .s8 { grid-column: span 12; } }
+  @media (max-width: 700px) { .s4, .s6, .s8, .s3 { grid-column: span 12; } .two { grid-template-columns: 1fr; } }
+</style>
+<script defer src="/nav-rail.js"></script>
+<script defer src="/web/nav-extra.js"></script>
+<script defer src="/web/xray.js"></script>
+</head>
+<body class="has-ob-rail">
+<main class="pg">
+  <div class="pg-head"><h1>Market X-Ray</h1><span class="sub" id="asOf">Loading…</span></div>
+  <div id="root"></div>
+  <p class="foot">Built from the terminal's data (Upstox quotes, 1-minute candles, futures OI); refreshes every minute while NSE is open.
+    Setups use the same rules as the terminal's alerts. Research only, not investment advice.</p>
+</main>
+</body>
+</html>

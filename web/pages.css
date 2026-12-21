@@ -1,0 +1,77 @@
+/* Shared look for ZoneBoard's own pages (journal, x-ray): the Order Block terminal's palette. */
+:root { --bullc: #19E58C; --bearc: #FF3B5C; --amb: #FFB020; --vw: #6FA3FF; }
+html, body { margin: 0; background: var(--bg, #04060A); color: var(--ink, #EEF3FA); font-family: var(--f-ui); }
+body.has-ob-rail .pg { margin-left: var(--rail-w, 54px); }
+.pg { padding: 16px 20px 28px; max-width: 1560px; box-sizing: border-box; }
+.num, td, .kpi b, .mono { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.up { color: var(--bullc); } .dn { color: var(--bearc); } .amb { color: var(--amb); } .muted { color: var(--ink-3, #5E6C82); }
+a { color: inherit; }
+.pg-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.pg-head h1 { font: 700 24px/1 var(--f-ui); margin: 0; letter-spacing: .01em; }
+.pg-head .sub { color: var(--ink-3); font-size: 12px; }
+.pg-head .sp { flex: 1; }
+.card { background: var(--panel, #0A0F17); border: 1px solid var(--hair, #1A2433); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+.card h2 { font: 700 11px/1 var(--f-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2, #9AA8BD); margin: 0 0 12px; display: flex; gap: 8px; align-items: baseline; }
+.card h2 small { font-weight: 600; letter-spacing: .04em; text-transform: none; color: var(--ink-3); }
+.grid { display: grid; gap: 14px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.kpi { background: #070A0F; border: 1px solid #141C28; border-radius: 9px; padding: 10px 12px; }
+.kpi label { display: block; font: 700 9.5px/1 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.kpi b { display: block; font-size: 20px; font-weight: 600; margin-top: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi small { color: var(--ink-3); font-size: 11px; }
+table.t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.t th { text-align: left; font: 600 9.5px/1 var(--f-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); padding: 7px 8px; border-bottom: 1px solid var(--hair, #1A2433); white-space: nowrap; }
+table.t td { padding: 8px; border-bottom: 1px solid #111823; white-space: nowrap; vertical-align: middle; }
+table.t tr.thin td { opacity: .55; }
+table.t a.sym { font-weight: 700; text-decoration: none; letter-spacing: .02em; }
+table.t a.sym:hover { text-decoration: underline; }
+.tw { overflow-x: auto; }
+.chip { display: inline-block; font: 700 9.5px/1 var(--f-ui); letter-spacing: .06em; padding: 4px 6px; border-radius: 4px; border: 1px solid #2A3850; color: var(--ink-2); white-space: nowrap; }
+.chip.bull { color: var(--bullc); border-color: rgba(25,229,140,.45); } .chip.bear { color: var(--bearc); border-color: rgba(255,59,92,.45); }
+.chip.hot { color: #04060A; background: var(--amb); border-color: var(--amb); }
+.chip.ok { color: var(--bullc); border-color: rgba(25,229,140,.45); } .chip.warn { color: var(--amb); border-color: rgba(255,176,32,.5); }
+.btn { font: 600 12px/1 var(--f-ui); color: var(--ink, #EEF3FA); background: #121A26; border: 1px solid #243044; border-radius: 7px; padding: 8px 12px; cursor: pointer; text-decoration: none; }
+.btn:hover { border-color: #3A4A64; }
+.btn.pri { background: var(--bullc); border-color: var(--bullc); color: #04060A; }
+.btn.sm { padding: 5px 8px; font-size: 11px; }
+.btn.ghost { background: none; }
+.btn.danger { color: var(--bearc); }
+.empty { color: var(--ink-3); font-size: 12.5px; padding: 8px 0; }
+.foot { color: var(--ink-3); font-size: 11px; margin-top: 16px; }
+
+/* forms */
+.form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.form label { display: flex; flex-direction: column; gap: 5px; font: 600 10px/1 var(--f-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+.form .wide { grid-column: 1 / -1; }
+.form > * { min-width: 0; }
+.form input, .form textarea, .form select { width: 100%; box-sizing: border-box; min-width: 0; }
+.form input, .form textarea, .form select { background: #04060A; border: 1px solid var(--hair, #1A2433); color: var(--ink); border-radius: 7px; padding: 9px 10px;
+  font: 500 13px var(--f-num); text-transform: none; letter-spacing: 0; }
+.form input:focus, .form textarea:focus { outline: none; border-color: #4A5A74; }
+.form textarea { min-height: 54px; resize: vertical; font-family: var(--f-ui); }
+.seg { display: flex; background: #04060A; border: 1px solid var(--hair, #1A2433); border-radius: 8px; padding: 3px; }
+.seg button { flex: 1; font: 700 12px/1 var(--f-ui); letter-spacing: .06em; color: var(--ink-3); background: none; border: 0; padding: 8px; border-radius: 6px; cursor: pointer; }
+.seg button.on.long { background: rgba(25,229,140,.16); color: var(--bullc); }
+.seg button.on.short { background: rgba(255,59,92,.16); color: var(--bearc); }
+.msg { font-size: 12px; min-height: 16px; }
+.msg.err { color: var(--bearc); } .msg.ok { color: var(--bullc); }
+.preview { font-size: 12px; color: var(--ink-2); background: #070A0F; border: 1px dashed #243044; border-radius: 8px; padding: 9px 10px; line-height: 1.5; }
+
+/* bars */
+.bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #111823; }
+.bar i { display: block; height: 100%; }
+.bar .b { background: var(--bullc); } .bar .r { background: var(--bearc); } .bar .g { background: #3A4658; }
+
+/* light theme */
+html[data-theme="light"], html[data-theme="light"] body { background: #f4f6f9; color: #0b1220; }
+html[data-theme="light"] .card { background: #fff; border-color: #dde3ec; }
+html[data-theme="light"] .kpi, html[data-theme="light"] .preview { background: #f7f9fc; border-color: #e3e8ef; }
+html[data-theme="light"] .form input, html[data-theme="light"] .form textarea, html[data-theme="light"] .seg { background: #fff; color: #0b1220; border-color: #dde3ec; }
+html[data-theme="light"] .btn { background: #fff; color: #0b1220; border-color: #dde3ec; }
+html[data-theme="light"] table.t td { border-color: #eef1f5; }
+
+@media (max-width: 900px) {
+  body.has-ob-rail .pg { margin-left: 0; }
+  .pg { padding: 10px 10px 20px; }
+  .form { grid-template-columns: 1fr 1fr; }
+}
