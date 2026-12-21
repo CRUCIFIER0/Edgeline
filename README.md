@@ -1,120 +1,229 @@
+<div align="center">
+
 # Edgeline
 
-Find out whether a strategy really has an edge before you trade it.
+**Find out whether a strategy really has an edge before you trade it.**
 
-Edgeline is a local, personal-use terminal for NSE F&O stocks, fed by your Upstox account: a live
-funnel of the stocks with the strongest order flow and their order blocks, a stock chart page with
-the day's order blocks and reference trade levels, a trade journal, paper trading, and a strategy
-engine that backtests, scores and paper-trades candidate strategies.
+A local terminal for NSE F&O stocks, fed by your own Upstox account: live order flow and order
+blocks, stock charts, a market X-Ray, paper trading, and a strategy engine that backtests, scores
+and paper-trades strategies, then follows only the one with a proven edge.
 
-> **Disclaimer:** an educational, personal project. Everything here is paper trading; nothing places
-> real orders, and nothing is investment advice. Backtest and research numbers are historical
-> simulations with assumed costs and can be wrong. No market data is included: the app downloads it
-> with your own Upstox token, for your own use (Upstox's terms don't allow redistributing it).
+![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Upstox data](https://img.shields.io/badge/data-Upstox-6E3FF3)
+![Paper trading only](https://img.shields.io/badge/trading-paper%20only-orange)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-## Run
+<img src="docs/screenshots/terminal.jpg" alt="Edgeline terminal: all 218 F&O stocks since 09:15, funnelled into the strongest bullish and bearish order-block setups" width="100%">
+
+</div>
+
+> [!WARNING]
+> An educational, personal project. Everything is **paper trading**: nothing places real orders, and
+> nothing here is investment advice. Backtests are historical simulations with assumed costs and
+> can be wrong. No market data is included; the app downloads it with your own Upstox token, for
+> your own use.
+
+## Contents
+
+- [Features](#features)
+- [Quick start](#quick-start)
+- [How the strategy engine decides](#how-the-strategy-engine-decides)
+- [What the research found](#what-the-research-found)
+- [Project layout](#project-layout)
+- [Data, privacy and limits](#data-privacy-and-limits)
+- [License](#license)
+
+## Features
+
+### Live order-flow terminal
+
+<table>
+<tr>
+<td width="62%" valign="top">
+
+`/app/orderblock` follows every F&O stock from 09:15:
+
+- **Funnel:** the whole market's paths since the open narrow down to the strongest bullish and
+  bearish stocks.
+- **Five order-flow checks** per stock: price vs VWAP, price vs POC, buy %, CVD and book imbalance.
+- **Futures OI build-up:** long build-up, short build-up, short covering, long unwinding.
+- **Order-block tickets:** the zone, reference levels and risk:reward for each top stock.
+
+Live prices come over Upstox's WebSocket feed, with REST polling as a fallback. On a phone the
+same data folds into a stacked layout (right).
+
+Click any stock to open its chart; ⌘/Ctrl-click opens it in Upstox.
+
+</td>
+<td width="38%" valign="top" align="center">
+<img src="docs/screenshots/mobile.jpg" alt="Phone layout: market strip, top setups and sectors" width="260">
+</td>
+</tr>
+</table>
+
+### Stock chart with order blocks
+
+`/app/stock/SYMBOL` shows the session's candles (1, 3, 5 or 15 minutes) with:
+- every order block found today, tested or not;
+- the suggested zone, with entry, stop, targets and position size from your risk;
+- the setup checked against the backtested rules.
+
+From here you can open a prefilled paper trade or log the trade in your journal.
+
+<img src="docs/screenshots/chart.jpg" alt="CUB chart: bearish order block in zone, sell-limit plan with stop and targets, rule checks" width="100%">
+
+### Market X-Ray
+
+`/app/xray` sums up the market:
+- **Tone:** one line on how the day is going.
+- **Indices:** NIFTY and Bank NIFTY against their first 15 minutes.
+- **Breadth** through the day, and **sectors**.
+- **Opening gaps,** each marked holding, fading or filled.
+- **15-minute range breaks, futures OI build-up,** and the setups the alerts would fire on.
+- **Movers** and **turnover.**
+
+<img src="docs/screenshots/market-xray.jpg" alt="Market X-Ray: market tone, NIFTY and Bank NIFTY, breadth, sectors, gaps, range breaks, OI build-up" width="100%">
+
+### Strategy engine
+
+`/app/engine` keeps every candidate strategy under test at once. Each one gets:
+- a **backtest** on up to 10 years of Upstox data, re-run after every close, with the same costs
+  its live book pays;
+- a **live paper book** that trades it in real time;
+- a **score**: the yearly edge over its benchmark that the engine is confident of.
+
+The engine follows the best score above zero, or holds cash when nothing qualifies.
+
+| Candidate | Style | Traded as |
+|---|---|---|
+| 12-1 momentum | swing, monthly | shares |
+| RSI-2 pullback | swing | stock futures |
+| 55-day breakout, 3×ATR trailing stop | swing | stock futures |
+| NIFTY noise-area momentum (Zarattini, Aziz & Barbon, 2024) | intraday | index futures |
+| Top/bottom-10 movers (the noise-area rule on single stocks) | intraday | stock futures |
+| Order-block retest | intraday | judged on Auto Paper's live results |
+
+<img src="docs/screenshots/strategy-engine.jpg" alt="Strategy engine: leaderboard with score, alpha, t, beta, return, drawdown; paper books; decision log" width="100%">
+
+### Auto Paper
+
+`/app/auto` is a paper account that trades by itself, in one of two modes:
+- **Follow the engine:** it copies the engine's pick (and any strategies you tick under *Also
+  copy*) at live prices, sized to its own equity.
+- **Order-block alerts:** it paper-trades every alert. Each trade gets a limit order at the block,
+  a stop at invalidation and a target in R. You set the risk per trade, the daily loss stop, and
+  optional breakeven and trailing stops.
+
+A robot log records every decision and the reason for it.
+
+<img src="docs/screenshots/auto-paper.jpg" alt="Auto Paper: equity, P&L by suggestion type and day, rules, robot log" width="100%">
+
+### Trade journal and paper trading
+
+- **`/app/journal`:** every trade saves a snapshot of the setup at entry: flow, order block and
+  rule checks. You then see win rate, R, profit factor and an equity curve, and which setups work
+  for you.
+- **`/app/paper`:** manual paper orders, market or limit with a stop and target, filled against live
+  prices. It uses 5× intraday margin and squares off at 15:20.
+
+<img src="docs/screenshots/journal.jpg" alt="Trade journal: stats, equity curve, closed trades with the setup at entry" width="100%">
+
+### Edge report
+
+`/app/edge` checks each order-block rule week by week on a 90-day, 3-minute backtest of the F&O list.
+Each rule is marked as holding, fading, weakening, no edge or unclear. The page also tracks what
+price did after every live alert.
+
+<img src="docs/screenshots/edge-report.jpg" alt="Edge report: order-block rules over time with met vs broken win rates, live alert outcomes" width="100%">
+
+## Quick start
+
+You need Python 3.12 and a free [Upstox](https://upstox.com) account.
 
 ```bash
+git clone https://github.com/CRUCIFIER0/Edgeline.git
+cd Edgeline
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-cp .env.example .env        # then put your Upstox token in it (or save it later in Settings)
+cp .env.example .env        # then paste your Upstox token into it
 .venv/bin/uvicorn app.main:app --port 8000
 ```
 
-Open http://localhost:8000. The first start of a day downloads each stock's 1-minute candles
-(about 2 minutes); restarts the same day use `data/upstox-day-cache.json` and make no history calls.
+Open http://localhost:8000.
 
-## Pages
+**Upstox token:** go to [account.upstox.com/developer/apps](https://account.upstox.com/developer/apps),
+open Analytics and generate a token. It's read-only and valid for a year. Put it in `.env` as
+`UPSTOX_ACCESS_TOKEN`, or save it later on the Settings page.
 
-- **`/app/orderblock` — Terminal**: every F&O stock's path since 9:15, the bullish/bearish funnel,
-  volume-at-price tiles and tickets, 5 order-flow checks, futures OI build-up. Click a stock for its chart.
-- **`/app/stock/SYMBOL` — Chart**: the session's candles (1/3/5/15 min) with every order block,
-  the suggested zone, entry / stop / targets, position size, and the setup checked against the
-  backtested rules. ⌘/Ctrl+click on a stock in the terminal opens Upstox instead.
-- **`/app/xray` — Market X-Ray**: market tone in one line, Nifty / Bank Nifty with their first
-  15 minutes, breadth through the day, sectors, opening gaps (holding / fading / filled), 15-minute
-  range breaks, futures OI build-up, the setups the alerts would fire on, movers and turnover.
-- **`/app/journal` — Trade Journal**: log trades (or "Log this trade" on a chart page); each saves a
-  snapshot of the setup (flow, order block, backtested rules). Live P&L on open trades, then win
-  rate, P&L, R and "what works for you" grouped by the setup at entry. Stored in `data/journal.db`.
-- **`/app/paper` — Paper Trading**: simulated intraday orders on live prices (no real money):
-  market or limit entries with a stop and target, fills checked every second against the live
-  price, stop-before-target, auto square-off at 15:20, estimated charges, 5× intraday margin on a
-  paper account you can reset. "Paper trade this setup" on a chart page opens a prefilled ticket.
-  Finished paper trades go to the journal tagged "paper" (filter All / Real / Paper there).
-- **`/app/auto` — Auto Paper**: an automatic paper account with two modes.
-  - **Follow the strategy engine:** it copies the picked strategy's paper book at live prices, scaled to
-    its own equity, and holds overnight when the strategy does.
-  - **Order-block suggestions:** every suggested trade (🎯 in-zone and ⚡ approaching alerts) is paper
-    traded automatically in its own account: a limit at the block's edge, stop at the invalidation,
-    target at your R multiple, sized from risk per trade. Rules (on/off, max open, trades per day,
-    daily loss stop, no new trades after, cancel unfilled, skip caution setups, optional breakeven and
-    trailing stop).
-  - Both modes keep a robot log of what was done and why, and closed trades go to the journal tagged
-    "paper auto".
-- **`/app/engine` — Strategy Engine**: keeps a set of candidate strategies, intraday and swing, under test:
-  - **12-1 momentum** (monthly, shares);
-  - **RSI-2 pullbacks** (stock futures);
-  - **55-day breakouts** with a 3-ATR trailing stop (stock futures);
-  - **NIFTY noise-area momentum** (intraday, index futures);
-  - **Top/bottom-10 movers** (intraday, stock futures): the same band rule on the day's 10 strongest and
-    10 weakest F&O stocks, ranked live at each check. It's tracked for comparison; research found it
-    loses about 0.07% a trade after costs;
-  - the order-block setup, judged on Auto Paper's live results.
+**First runs:**
+- **Terminal:** each day's first start downloads every stock's 1-minute candles (about 2 minutes).
+  Restarts the same day use a cache.
+- **Strategy engine:** its first start downloads about 10 years of daily candles and NIFTY 3-minute
+  bars (a few minutes, well within Upstox's limits). After that it tops up after each close.
 
-  How it works:
-  - **Backtests:** each strategy is backtested on up to 10 years of Upstox data, re-run after every
-    close, with the same costs its live paper book pays.
-  - **Score:** the yearly edge over its benchmark (an equal-weight F&O basket or NIFTY) at the chosen
-    confidence, the "cautious alpha".
-  - **Pick:** the engine follows the highest score above zero, or holds cash if none qualifies.
-    Picks are reviewed monthly, with a switch margin.
-  - **Live books:** every strategy also trades its own live paper book.
-- **`/app/edge` — Edge**: week-by-week results of each order-block rule (90-day backtest on 3-minute
-  candles, rebuilt after each close) and how live alerts did.
-- **`/app/settings` — Settings**: Upstox token and terminal rules.
+**During market hours,** keep the server running from before 09:15 until after 15:35, so the intraday
+strategies catch every half-hourly check and the end-of-day update runs.
 
-## Data
+## How the strategy engine decides
 
-Upstox is free with an account. Generate an **Analytics Token** (read-only, valid for a year) at
-https://account.upstox.com/developer/apps → Analytics, and set `UPSTOX_ACCESS_TOKEN` in `.env`.
-During market hours the live data comes over Upstox's WebSocket feed (one connection, ~650
-stocks and futures in "full" mode; Upstox allows 2 connections and 2,000 instruments). If the
-socket drops it reconnects after 45 s, 90 s, 180 s, then every 5 min, and quotes are polled over
-REST every 5 s until it is back. The terminal's header shows WS LIVE while ticks are flowing. Data from your account is for
-your own use; showing it to others needs an exchange licence, and selling signals needs SEBI
-registration.
+1. **Backtest:** every candidate is backtested with realistic costs:
+   - shares 0.25% per round trip;
+   - stock futures 0.10%, plus a roll each month;
+   - NIFTY futures about 0.035%.
+2. **Benchmark:** each candidate is compared with an equal-weight F&O basket (stock strategies) or
+   NIFTY (index strategies). Beta to the benchmark is removed, so market drift doesn't count as edge.
+3. **Score ("cautious alpha"):** the yearly alpha the engine is sure of at the chosen confidence:
+   `(mean alpha − z × standard error) × 250`. A big, steady, long-tested edge scores high; a short or
+   lucky-looking one scores low.
+4. **Pick:** the highest score above zero with at least a year of evidence. If nothing qualifies, the
+   engine holds cash. Picks are reviewed after each month's last session and change only if the
+   challenger wins by the switch margin.
 
-## Code
+Confidence (80/90/95%), evidence window (3/5/10 years) and switch margin are settings on the page.
 
-- `app/upstox.py` — Upstox feed: F&O list, session 1-minute candles, WebSocket ticks (REST quotes
-  as fallback), futures OI.
-- `app/proto/` — Upstox's Market Data Feed V3 message format and its generated Python decoder.
-- `app/terminal/engine.py` — analytics engine: flow checks and strength, order blocks, ranking,
-  lane paths, tape flow, OI build-up, aggressor split, market hours.
-- `app/terminal/service.py` — poll cycle and `/api/ob/live/snapshot`; stock chart data.
-- `app/terminal/edge.py` — alerts (`data/alerts.db`), alert outcomes, edge report, rule-trend backtest.
-- `app/terminal/journal.py`, `app/terminal/xray.py`, `app/terminal/paper.py` — trade journal, Market
-  X-Ray, paper broker (`data/paper.db`); `app/terminal/autotrade.py` — auto paper trader
-  (`data/auto-paper.db`), following the strategy engine or each new alert.
-- `app/engine/` — strategy engine:
-  - `data.py`: daily history, NIFTY 3-minute bars and compact per-stock 3-minute rows in `data/engine/`,
-    topped up after each close;
-  - `book.py`: paper books and the cost model;
-  - `strategies.py`: the candidates, each with its backtest and live rules;
-  - `core.py`: scoring, selection and the loop, stored in `data/engine.db`.
-- `app/terminal/routes.py` — pages, bundles and API routes, plus two small CSS fixes for the phone layout.
-- `frontend/` — the terminal's pages, client scripts and styles.
-- `web/` — the chart, journal, X-Ray and paper trading pages, the click hook that opens charts, and the extra
-  side-rail links.
-- `research/` — offline strategy research: a year of 3-minute candles (`fetch.py`), a conservative
-  trade simulator (`lib.py`), strategy ideas (`strategies.py`) and runners; round 2 adds 10+ years of
-  daily candles and 5 years of NIFTY/BANKNIFTY 3-minute bars (`fetch_more.py`), published intraday
-  index ideas (`index_intraday.py`) and swing / daily ideas (`daily.py`). Results are in
-  `research/RESULTS.md`.
+## What the research found
 
-Research only, not investment advice. A one-year backtest (`research/RESULTS.md`) shows the
-order-block retest losing about 0.23R per trade after costs in every month, and none of the other
-intraday ideas tested beat costs either; treat the zones as a map, not a signal.
+All of it is in [`research/RESULTS.md`](research/RESULTS.md): train/test splits, costs included,
+NSE F&O data from Upstox. In short, most ideas don't survive costs:
+
+| Idea | Result after costs |
+|---|---|
+| Order-block first retest (the terminal's own setup) | **−0.23R per trade**, 0 of 9 months positive |
+| Opening-range breakouts, VWAP pullbacks, gap plays, prior-day high/low breaks | none beat costs reliably |
+| Breakeven or trailing stops on the order-block setup | slightly worse |
+| NIFTY noise-area momentum | **slight edge:** about +3% a year on notional, held up out of sample (t ≈ 0.9) |
+| 12-1 momentum, liquid F&O stocks | beat the basket out of sample (about +0.9% a month), but mostly via market beta |
+| RSI-2 pullbacks, 55-day breakouts, 1-week / 1-month reversal | no edge |
+| Noise-area rule on single stocks, or on the day's top/bottom-10 movers | about −0.07% per trade |
+
+The zones are a map, not a signal.
+
+## Project layout
+
+```
+app/
+  main.py           FastAPI app and startup
+  upstox.py         Upstox feed: instruments, candles, WebSocket ticks, REST fallback, futures OI
+  proto/            Upstox Market Data Feed V3 decoder
+  terminal/         terminal analytics, alerts, journal, X-Ray, paper broker, Auto Paper, routes
+  engine/           strategy engine: data store, paper books and costs, strategies, scoring loop
+frontend/           the terminal's pages, client scripts and styles
+web/                chart, journal, X-Ray, paper, Auto Paper and engine pages
+research/           offline strategy research and RESULTS.md
+docs/screenshots/   the images in this README
+data/               created at runtime (gitignored): caches and SQLite databases
+```
+
+## Data, privacy and limits
+
+- **Local only:** everything runs on your machine. Your token lives in `.env`, and your trades,
+  journal and paper accounts in `data/`. Both are gitignored. The server only talks to Upstox;
+  the pages load fonts and an animation library from public CDNs.
+- **Live feed:** one Upstox WebSocket connection carries about 650 stocks and futures. If it drops,
+  the app reconnects with backoff and polls quotes over REST meanwhile.
+- **Market data:** data from your Upstox account is for your own use. Showing it to others needs an
+  exchange licence, and selling signals in India needs SEBI registration.
+- **Survivorship bias:** backtests use today's F&O list, which flatters long-only stock strategies.
 
 ## License
 
