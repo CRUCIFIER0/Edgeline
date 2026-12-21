@@ -1,4 +1,4 @@
-"""Order Block Terminal service: the poll cycle behind the terminal, running on the Upstox feed.
+"""Edgeline terminal service: the poll cycle behind the terminal, running on the Upstox feed.
 
 Each poll: the F&O list comes from the broker's futures, prices/book/VWAP from quotes, POC / CVD /
 buy % from each stock's own 1-minute tape (or the live aggressor split once reliable),

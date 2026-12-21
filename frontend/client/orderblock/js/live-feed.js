@@ -1,4 +1,4 @@
-/* OrderBlock 5-Stage Visual Funnel Live Feed (Unlocked, Real-Time 218 NSE F&O) */
+/* Edgeline 5-Stage Visual Funnel Live Feed (Unlocked, Real-Time 218 NSE F&O) */
 (function () {
   "use strict";
   var feed = window.OBF_FEED = {

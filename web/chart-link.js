@@ -1,4 +1,4 @@
-/* ZoneBoard addition to the Order Block Terminal: clicking (or tapping) a stock card opens its
+/* Edgeline: clicking (or tapping) a stock card opens its
    chart page (/app/stock/SYMBOL). ⌘/Ctrl+click still opens Upstox.
    Runs in the capture phase, so the terminal's own "copy symbol" click handler never sees it. */
 (function () {

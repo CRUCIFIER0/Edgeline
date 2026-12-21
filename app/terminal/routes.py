@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
 ROOT = Path(__file__).resolve().parent.parent.parent / "frontend"
-WEB = Path(__file__).resolve().parent.parent.parent / "web"   # ZoneBoard's own pages (stock chart)
+WEB = Path(__file__).resolve().parent.parent.parent / "web"   # the app's own pages (chart, journal, engine, ...)
 PUBLIC = ROOT / "public"
 OB = ROOT / "client" / "orderblock"
 SETTINGS_DIR = ROOT / "client" / "settings"
@@ -33,7 +33,7 @@ def _read(p: Path) -> str:
 # CSS fix: the phone layout (#stack) stayed on screen over the desktop
 # stage after the window grew from phone width back to desktop width.
 CSS_FIXES = """
-/* === zoneboard fixes === */
+/* === edgeline fixes === */
 html:not(.stacked) #stack{display:none}
 /* phone sector chips: the base styles only cover the desktop #chips copy, so these fell back to plain
    grey buttons. Same look as the desktop chips: dark tile, name, change, advancers/decliners strip. */
@@ -65,7 +65,7 @@ def js_bundle() -> str:
     body = "\n".join(f"/* === {n} === */\n{_read(OB / 'js' / n)}" for n in STAGE_JS)
     s3 = f'(function(){{\n"use strict";\n{body}\n}})();\n'
     return (f"/* === theme-canvas.js === */\n{s1}\n/* === live-feed.js === */\n{s2}\n"
-            f"/* === OrderBlock Stage Engine === */\n{s3}")
+            f"/* === Stage engine === */\n{s3}")
 
 
 VT_OPT_IN = ("<style>@media (prefers-reduced-motion: no-preference){@view-transition{navigation:auto}}"
@@ -452,7 +452,7 @@ def make_router(svc, edge=None, journal=None, paper=None, auto=None, engine=None
     @r.post("/api/zerodha/token")
     @r.post("/api/zerodha/disconnect")
     def not_here():
-        return JSONResponse({"ok": False, "error": "Set UPSTOX_ACCESS_TOKEN in ZoneBoard's .env and restart; "
+        return JSONResponse({"ok": False, "error": "Set UPSTOX_ACCESS_TOKEN in Edgeline's .env and restart; "
                                                     "Zerodha MCP is not part of this port."}, status_code=400)
 
     @r.get("/api/edge-report")

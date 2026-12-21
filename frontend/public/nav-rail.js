@@ -77,17 +77,17 @@
     aside.setAttribute('aria-label', 'Primary Navigation');
     aside.innerHTML =
       '<div class="rail-top">' +
-        '<a href="/app/orderblock" class="rail-logo" title="Order Block">' +
+        '<a href="/app/orderblock" class="rail-logo" title="Edgeline">' +
           '<span class="logo-bars" aria-hidden="true">' +
             '<i class="b1"></i>' +
             '<i class="b2"></i>' +
             '<i class="b3"></i>' +
           '</span>' +
-          '<span class="rail-lbl rail-brand-lbl">Terminal</span>' +
+          '<span class="rail-lbl rail-brand-lbl">Edgeline</span>' +
         '</a>' +
         '<button type="button" class="rail-collapse" id="obRailToggle" title="Expand / Collapse sidebar" aria-label="Toggle sidebar">»</button>' +
         '<div class="rail-divider"></div>' +
-        '<a href="/app/orderblock" class="rail-item' + (isOrderBlock ? ' active' : '') + '" title="Order Block Terminal (/app/orderblock)" data-tip="Order Block"' + (isOrderBlock ? ' aria-current="page"' : '') + '>' +
+        '<a href="/app/orderblock" class="rail-item' + (isOrderBlock ? ' active' : '') + '" title="Order-block terminal (/app/orderblock)" data-tip="Order Block"' + (isOrderBlock ? ' aria-current="page"' : '') + '>' +
           '<span class="rail-ic">⟁</span>' +
           '<span class="rail-lbl">Order Block</span>' +
         '</a>' +

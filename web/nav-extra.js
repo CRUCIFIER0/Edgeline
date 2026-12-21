@@ -1,4 +1,4 @@
-/* ZoneBoard addition: X-Ray, Journal and Edge links in the terminal's side rail (every page). */
+/* Edgeline: X-Ray, Journal and Edge links in the terminal's side rail (every page). */
 (function () {
   "use strict";
   var ITEMS = [

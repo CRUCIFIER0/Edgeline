@@ -1,9 +1,11 @@
-# Order Block Terminal
+# Edgeline
 
-A local, personal-use terminal for NSE F&O stocks, fed by your Upstox account: a live funnel of the
-stocks with the strongest order flow and their order blocks, a stock chart page with the day's
-order blocks and reference trade levels, a trade journal, paper trading, and a strategy engine that
-backtests and paper-trades candidate strategies.
+Find out whether a strategy really has an edge before you trade it.
+
+Edgeline is a local, personal-use terminal for NSE F&O stocks, fed by your Upstox account: a live
+funnel of the stocks with the strongest order flow and their order blocks, a stock chart page with
+the day's order blocks and reference trade levels, a trade journal, paper trading, and a strategy
+engine that backtests, scores and paper-trades candidate strategies.
 
 > **Disclaimer:** an educational, personal project. Everything here is paper trading; nothing places
 > real orders, and nothing is investment advice. Backtest and research numbers are historical

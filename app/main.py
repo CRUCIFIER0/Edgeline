@@ -1,4 +1,4 @@
-"""Order Block Terminal server: the terminal pages and APIs, fed by Upstox.
+"""Edgeline server: the terminal pages and APIs, fed by Upstox.
 
 Run:  .venv/bin/uvicorn app.main:app --port 8000
 Pages: /app/orderblock (terminal), /app/stock/SYMBOL (chart), /app/xray, /app/journal, /app/paper,
@@ -49,5 +49,5 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Order Block Terminal", lifespan=lifespan)
+app = FastAPI(title="Edgeline", lifespan=lifespan)
 app.include_router(make_router(terminal, edge_svc, journal, paper, auto, engine))

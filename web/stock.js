@@ -14,7 +14,7 @@
   const STORE_RISK = "zb-risk-rs";
 
   let D = null, tf = Number(localStorage.getItem("zb-tf") || 3), chart = null, candle = null, vol = null, lines = [], bars = [];
-  document.title = `${SYM} · Chart · Order Block`;
+  document.title = `${SYM} · Chart · Edgeline`;
 
   /* ---------------- data ---------------- */
   async function load() {

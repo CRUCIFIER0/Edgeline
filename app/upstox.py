@@ -1,4 +1,4 @@
-"""Upstox market data for the Order Block Terminal (free with an Upstox account).
+"""Upstox market data for Edgeline (free with an Upstox account).
 
 Token: UPSTOX_ACCESS_TOKEN in .env. An Analytics Token from the Upstox developer console is
 read-only and lasts a year (no daily login). It can also be saved from /app/settings.
