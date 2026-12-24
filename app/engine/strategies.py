@@ -8,7 +8,8 @@ Swing / position (daily candles, F&O stocks):
              average or after 10 days (stock futures)
   breakout   close above the 55-day high, 3 x ATR(20) trailing stop, max 60 days (stock futures)
 Intraday (3-minute bars):
-  noise      noise-area momentum on NIFTY futures (Zarattini, Aziz & Barbon 2024), flat by 15:18
+  noise      noise-area momentum on NIFTY futures (Zarattini, Aziz & Barbon 2024), trailing
+             stop, flat by 15:18
   movers     the same band rule on the day's 10 strongest / 10 weakest F&O stocks (stock futures),
              ranked live at each check, flat by 15:18
 """
@@ -17,6 +18,7 @@ from __future__ import annotations
 import logging
 import math
 from collections import deque
+from datetime import datetime, timedelta
 
 from ..terminal import engine as E
 from .book import COST, SimBook
@@ -425,6 +427,55 @@ class Breakout(Strategy):
 # ---------------------------------------------------------------- 4. noise-area momentum (intraday, NIFTY)
 CHECKS = list(range(9 * 60 + 45, 14 * 60 + 46, 30))    # 09:45, 10:15, ... 14:45
 FLAT = 15 * 60 + 18
+TRAIL = 0.5             # trailing stop: this many average daily ranges behind the best price since entry
+LOCK_FROM = 0.002       # profit lock (index trades): starts at this net profit, as a share of the position
+                        # (Rs 2,000 on Rs 10 lakh) ...
+LOCK_KEEP = 0.4         # ... and the stop then keeps at least this share of the best net profit so far
+STOP_SLIP = 0.0001      # backtest: extra slippage when a stop is hit
+CAUGHT_UP = "caught up: "    # reason prefix of an exit recorded after the fact (Auto Paper looks for it)
+
+
+def ist_ms(day: str, minute: int) -> int:
+    """Epoch milliseconds of an IST minute-of-day."""
+    return int((datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=E.IST) + timedelta(minutes=minute)).timestamp() * 1000)
+
+
+def avg_range(sessions: list[list], lookback: int = 14) -> float:
+    """Average daily range, (high - low) / open, over the last sessions of 3-minute bars."""
+    v = [(max(x[2] for x in b) - min(x[3] for x in b)) / b[0][1] for b in sessions[-lookback:]]
+    return sum(v) / len(v)
+
+
+def trail_stop(side: int, best: float, rng: float) -> float:
+    return best * (1 - side * TRAIL * rng)
+
+
+def index_stop(side: int, entry: float, best: float, rng: float) -> tuple[float, str]:
+    """(stop price, which rule set it) for an index-futures position: the tighter of the trailing stop and
+    the profit lock. Both depend only on the best price since entry, so the stop never loosens."""
+    s, cost = trail_stop(side, best, rng), 2 * COST["IDXFUT"]
+    net = side * (best / entry - 1) - cost
+    if net >= LOCK_FROM:
+        lock = entry * (1 + side * (LOCK_KEEP * net + cost))
+        if (lock - s) * side > 0:
+            return lock, "profit lock"
+    return s, "trailing stop"
+
+
+def stop_in_bar(side: int, entry: float, best: float, rng: float, bar) -> tuple[float | None, float, str]:
+    """(exit price or None, best price after the bar, rule) for one candle [t, o, h, l, c]. The stop from
+    before the bar is checked first: a bar opening beyond it fills at the open, otherwise at the stop. A
+    stop moved by this bar's own best price counts as hit if the bar closes beyond it, and fills at that
+    stop (checked against 1-minute candles: assuming the bar always turned back later is far too harsh)."""
+    o, hi, lo, c = bar[1], bar[2], bar[3], bar[4]
+    s, why = index_stop(side, entry, best, rng)
+    if (o - s) * side <= 0:
+        return o, best, why
+    if ((lo if side > 0 else hi) - s) * side <= 0:
+        return s, best, why
+    best = max(best, hi) if side > 0 else min(best, lo)
+    s, why = index_stop(side, entry, best, rng)
+    return (s if (c - s) * side <= 0 else None), best, why
 
 
 def noise_sigma(sessions: list[list], lookback: int = 14) -> dict[int, float]:
@@ -442,11 +493,17 @@ def noise_sigma(sessions: list[list], lookback: int = 14) -> dict[int, float]:
 class NoiseArea(Strategy):
     id, name, kind, product, benchmark = "noise", "NIFTY noise-area momentum", "intraday", "IDXFUT", "nifty"
     source = "Zarattini, Aziz & Barbon, Beat the Market (2024)"
-    summary = "Go with NIFTY when it breaks out of its normal range for that time of day; flat by 15:18."
+    summary = ("Go with NIFTY when it breaks out of its normal range for that time of day; out on a trailing "
+               "stop or profit lock, or by 15:18.")
     rules = ["Band for each half-hour: today's open (or yesterday's close, whichever is further) +/- the "
              "average move from the open at that time over the last 14 sessions.",
              "Every 30 minutes from 09:45: above the band -> long NIFTY futures, below -> short. "
-             "Hold until the opposite band is crossed (then reverse).",
+             "Reverse if the opposite band is crossed.",
+             "Trailing stop, checked every few seconds: half of NIFTY's average daily range (last 14 sessions) "
+             "behind the best price since entry. It starts as the stop-loss and only ever tightens.",
+             "Profit lock: once the trade is Rs 2,000 up after costs (per Rs 10 lakh), the stop keeps at least 40% "
+             "of the best profit so far, and rises with it. After any stop, no new trade in that direction until "
+             "the next day.",
              "Flat at 15:18. Size: 1x the book (no leverage)."]
 
     def backtest(self, by, cal, n3):
@@ -455,12 +512,19 @@ class NoiseArea(Strategy):
         c = COST[self.product]
         for n in range(15, len(days)):
             d, bars = days[n], n3[days[n]]
-            sig = noise_sigma([n3[x] for x in days[n - 14:n]])
+            past = [n3[x] for x in days[n - 14:n]]
+            sig, rng = noise_sigma(past), avg_range(past)
             o, pc = bars[0][1], n3[days[n - 1]][-1][4]
-            pos, entry, pnl = 0, None, 0.0
+            pos, entry, best, pnl, barred = 0, None, None, 0.0, set()
             for x in bars:
                 end = E.ist_minute(x[0]) + 3
                 p = x[4]
+                if pos:
+                    fill, best, _ = stop_in_bar(pos, entry, best, rng, x)
+                    if fill is not None:
+                        pnl += pos * (fill / entry - 1) * 100 - (c + STOP_SLIP) * 100
+                        barred.add(pos)
+                        pos = 0
                 if end >= FLAT:
                     if pos:
                         pnl += pos * (p / entry - 1) * 100 - c * 100
@@ -469,10 +533,10 @@ class NoiseArea(Strategy):
                     ub, lb = max(o, pc) * (1 + sig[end]), min(o, pc) * (1 - sig[end])
                     want = 1 if p > ub else -1 if p < lb else 0
                     if pos and want == -pos:
-                        pnl += pos * (p / entry - 1) * 100 - 2 * c * 100
-                        pos, entry = want, p
-                    elif not pos and want:
-                        pos, entry = want, p
+                        pnl += pos * (p / entry - 1) * 100 - c * 100
+                        pos = 0
+                    if not pos and want and want not in barred:
+                        pos, entry, best = want, p, p
                         pnl -= c * 100
             out[d] = pnl
         return out
@@ -480,7 +544,7 @@ class NoiseArea(Strategy):
     def live(self, eng, book, now):
         m, today = E.ist_minute(now), E.ist_day(now)
         st = book.state()
-        if st.get("day") != today:
+        if st.get("day") != today or "range" not in st:
             n3 = eng.md.n3_sessions()
             past = [n3[d] for d in sorted(n3) if d < today]
             if len(past) < 14:
@@ -489,7 +553,7 @@ class NoiseArea(Strategy):
             if not o:
                 return
             st = {"day": today, "open": o, "pc": past[-1][-1][4], "sigma": noise_sigma(past),
-                  "checks": [], "flat": False}
+                  "range": avg_range(past), "checks": [], "barred": [], "flat": False}
             book.set_state(**st)
         p = eng.price("NIFTY")
         if not p:
@@ -502,6 +566,17 @@ class NoiseArea(Strategy):
             if not st.get("flat"):
                 book.set_state(flat=True)
             return
+        if cur:
+            meta = pos["meta"] or {}
+            best = max(meta.get("best", pos["avg"]), p) if cur > 0 else min(meta.get("best", pos["avg"]), p)
+            stop, rule = index_stop(cur, pos["avg"], best, st["range"])
+            if (p - stop) * cur <= 0:
+                book.trade_to(today, "NIFTY", 0, p, f"noise: {rule} {stop:,.0f} hit, best {best:,.0f}")
+                st["barred"] = st["barred"] + [cur]
+                book.set_state(barred=st["barred"])
+                cur = 0
+            elif best != meta.get("best") or now - meta.get("seen", 0) >= 60:
+                book.set_meta("NIFTY", {**meta, "best": best, "stop": round(stop, 2), "seen": int(now)})
         due = [x for x in CHECKS if x <= m < x + 10 and x not in st["checks"]]
         if not due:
             return
@@ -513,11 +588,36 @@ class NoiseArea(Strategy):
         o, pc = st["open"], st["pc"]
         ub, lb = max(o, pc) * (1 + s), min(o, pc) * (1 - s)
         want = 1 if p > ub else -1 if p < lb else 0
-        if (cur and want == -cur) or (not cur and want):
+        if want and want != cur and want not in st["barred"]:
             q = want * book.equity(eng.price) / p
             book.trade_to(today, "NIFTY", q, p,
                           f"noise: NIFTY {p:,.0f} {'above' if want > 0 else 'below'} the band "
-                          f"({lb:,.0f} - {ub:,.0f}) at {x // 60:02d}:{x % 60:02d}")
+                          f"({lb:,.0f} - {ub:,.0f}) at {x // 60:02d}:{x % 60:02d}",
+                          meta={"best": p, "stop": round(index_stop(want, p, p, st["range"])[0], 2), "seen": int(now)})
+        elif want and want == -cur:                 # that side was stopped out today: just get out
+            book.trade_to(today, "NIFTY", 0, p, "noise: opposite band crossed")
+
+    def settle(self, eng, book, day):
+        """Close a position whose exit was missed, from that day's candles: its stop if the price hit it
+        while nobody was watching, else the 15:18 price."""
+        pos, bars = book.positions().get("NIFTY"), eng.md.n3_sessions().get(day)
+        if not pos or not bars:
+            return False
+        side, st, meta = 1 if pos["qty"] > 0 else -1, book.state(), pos["meta"] or {}
+        best, rng = meta.get("best"), st.get("range") if st.get("day") == day else None
+        for x in bars:
+            end = E.ist_minute(x[0]) + 3
+            if best and rng and end <= FLAT and x[0] >= meta.get("seen", 0):
+                fill, best, rule = stop_in_bar(side, pos["avg"], best, rng, x)
+                if fill is not None:
+                    book.trade_to(day, "NIFTY", 0, fill, f"{CAUGHT_UP}{rule} hit while the server was off",
+                                  ts=ist_ms(day, end))
+                    return True
+            if end >= FLAT:
+                book.trade_to(day, "NIFTY", 0, x[4], f"{CAUGHT_UP}15:18 close missed, the server was off",
+                              ts=ist_ms(day, end))
+                return True
+        return False
 
 
 # ---------------------------------------------------------------- 5. noise-area on the day's movers (intraday, stocks)
@@ -575,6 +675,7 @@ class Movers(Strategy):
              "Top 10 above their band -> long stock futures; bottom 10 below theirs -> short, biggest movers "
              "first. Hold until the opposite band is crossed (then reverse).",
              "Up to 20 positions of 5% of the book each (1x at most). Flat at 15:18.",
+             "No stop: none of the trailing stops tested on 2026 made it profitable, and most lost more.",
              "Research, 2026: about -0.07% a trade after costs. Kept to compare its live record."]
     md = None                                       # MarketData, set by the engine
 
@@ -631,10 +732,6 @@ class Movers(Strategy):
             st = {"day": today, "checks": [], "flat": False}
             book.set_state(**st)
         held = book.positions()
-        for s, v in list(held.items()):
-            if v["since"] < today and eng.price(s):             # missed a 15:18 (server was off)
-                book.trade_to(today, s, 0, eng.price(s), f"movers: left over from {v['since']}, closed")
-                held.pop(s)
         if m >= FLAT:
             for s in held:
                 px = eng.price(s)
@@ -672,6 +769,29 @@ class Movers(Strategy):
                               f"movers: {s} {(p / pc - 1) * 100:+.1f}% on the day, "
                               f"{'above' if side > 0 else 'below'} its band at {t} "
                               f"({'top' if side > 0 else 'bottom'} {MOVERS_N})")
+
+    def settle(self, eng, book, day):
+        """Close positions whose 15:18 exit was missed, from that day's stored prices: at a check that was
+        missed if the opposite band was crossed there, else at 15:18."""
+        s3, st, n = eng.md.s3_rows(), book.state(), 0
+        seen = st.get("checks", []) if st.get("day") == day else []
+        for s, v in book.positions().items():
+            rows = s3.get(s) or []
+            i = next((i for i in range(len(rows) - 1, -1, -1) if rows[i][0] == day), -1)
+            if v["since"] != day or i < 1:
+                continue
+            r, side, sig = rows[i], 1 if v["qty"] > 0 else -1, movers_sigma(rows[:i])
+            o, pc = r[1], rows[i - 1][-1]
+            px, at, why = r[-2] or r[-1], FLAT, "15:18 close missed"
+            for k, x in enumerate(CHECKS):
+                p, sg = r[2 + k], sig[k]
+                if x > max(seen, default=0) and p and sg is not None and (
+                        p < min(o, pc) * (1 - sg) if side > 0 else p > max(o, pc) * (1 + sg)):
+                    px, at, why = p, x, f"opposite band crossed at {x // 60:02d}:{x % 60:02d}"
+                    break
+            book.trade_to(day, s, 0, px, f"{CAUGHT_UP}{why}, the server was off", ts=ist_ms(day, at))
+            n += 1
+        return n > 0
 
 
 # ---------------------------------------------------------------- 6. order blocks (evidence from Auto Paper)

@@ -9,6 +9,7 @@ results, and falls with luck-shaped ones. A strategy needs a score above zero an
 be picked; the engine switches only if the challenger beats the current pick by `switchMargin`%/yr.
 
 Schedule: data is topped up after each close (15:35+); backtests re-run whenever the data changes;
+an intraday exit missed because the server was off is settled from that day's candles (catch_up);
 picks are reviewed after the last session of each month (and on first run or on request). The engine's
 own account follows the picked strategy's live paper book from the day it was picked.
 """
@@ -120,6 +121,7 @@ class StrategyEngine:
         self._open_try = 0.0
         self._opens: tuple = (None, {})              # (day, {stock: today's open})
         self._opens_try = 0.0
+        self._settle_try: dict[str, int] = {}        # book -> data version its missed exits were tried with
 
     # ---------------------------------------------------------------- settings / row
     def row(self) -> dict:
@@ -249,10 +251,14 @@ class StrategyEngine:
         if self.scored_version != self.md.version and not self.busy["backtest"] and self.md.daily:
             self._bg("backtest", self.run_backtests)
         settings = self.row()["settings"]
+        if settings["enabled"]:
+            self.catch_up(now)
         if settings["enabled"] and E.market_open(now) and self.quotes_ready():
             self._roll_futures(now)
             for sid, book in self.books.items():
                 try:
+                    if self._leftovers(sid, book, now):
+                        continue
                     self.strats[sid].live(self, book, now)
                     self.last_error.pop(sid, None)
                 except Exception as e:
@@ -263,6 +269,54 @@ class StrategyEngine:
         if (row["eod_done"] or "") < sess and not self.busy["update"]:
             if (self.md.status["daily_last"] or "") >= sess or (E.ist_day(now) == sess and E.ist_minute(now) >= 16 * 60):
                 self.eod(sess)
+
+    def catch_up(self, now: float) -> None:
+        """Settle intraday positions whose exit was missed (the server was off at 15:18), once that
+        session's candles are in. Each book is tried once per data version."""
+        done = last_completed_session(now)
+        for sid, book in self.books.items():
+            if self.strats[sid].kind != "intraday" or self._settle_try.get(sid) == self.md.version:
+                continue
+            days = sorted({p["since"] for p in book.positions().values() if p["since"] <= done})
+            self._settle_try[sid] = self.md.version
+            for d in days:
+                try:
+                    if self.strats[sid].settle(self, book, d):
+                        log.info("engine: %s: missed exits of %s settled", sid, d)
+                        self._resnap(sid, book, d)
+                except Exception:
+                    log.exception("engine: %s couldn't settle %s", sid, d)
+
+    def _resnap(self, sid: str, book: Book, day: str) -> None:
+        """The day's equity was already recorded with the positions still open: record it again."""
+        s = book.equity_series()
+        if not s or s[-1][0] != day:
+            return
+        book.snapshot(day, book.equity(self.price))
+        s = book.equity_series()
+        with self.lock:
+            rows = self.db.execute("SELECT date, equity, pick, ret FROM engine_equity ORDER BY date DESC LIMIT 2").fetchall()
+            if rows and rows[0]["date"] == day and rows[0]["pick"] == sid and rows[0]["ret"] and len(s) >= 2:
+                eq0 = rows[1]["equity"] if len(rows) > 1 else self.row()["capital"]
+                ret = s[-1][1] / s[-2][1] - 1
+                self.db.execute("UPDATE engine_equity SET equity=?, ret=? WHERE date=?", (eq0 * (1 + ret), ret * 100, day))
+                self.db.commit()
+
+    def _leftovers(self, sid: str, book: Book, now: float) -> bool:
+        """Intraday positions from an earlier day that catch_up couldn't settle: wait for the data update,
+        and if it's not coming, close them at the live price. True: don't run the strategy yet."""
+        if self.strats[sid].kind != "intraday":
+            return False
+        today = E.ist_day(now)
+        old = {s: p for s, p in book.positions().items() if p["since"] < today}
+        if not old:
+            return False
+        if self.busy["update"] or E.ist_minute(now) < 9 * 60 + 35:
+            return True
+        for s, p in old.items():
+            if self.price(s):
+                book.trade_to(today, s, 0, self.price(s), f"{sid}: left over from {p['since']}, closed at the live price")
+        return False
 
     def _bg(self, name, fn) -> None:
         def run():

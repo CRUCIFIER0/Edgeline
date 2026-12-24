@@ -83,20 +83,31 @@ class Book:
             return [dict(r) for r in self.db.execute(
                 "SELECT * FROM trades WHERE book=? ORDER BY id DESC LIMIT ?", (self.id, limit))]
 
+    def last_trade(self, sym: str, like: str = "%", session: str | None = None, since: int = 0) -> dict | None:
+        """The latest trade in sym whose reason matches `like` (optionally of one session, from `since` ms)."""
+        with self.lock:
+            r = self.db.execute("SELECT * FROM trades WHERE book=? AND sym=? AND reason LIKE ? AND ts>=? "
+                                "AND (? IS NULL OR session=?) ORDER BY id DESC LIMIT 1",
+                                (self.id, sym, like, since, session, session)).fetchone()
+        return dict(r) if r else None
+
     def equity_series(self) -> list[tuple[str, float]]:
         with self.lock:
             return [(r["date"], r["equity"]) for r in self.db.execute(
                 "SELECT date, equity FROM equity WHERE book=? ORDER BY date", (self.id,))]
 
     # ---------------------------------------------------------------- writes
-    def _trade(self, session: str, sym: str, side: str, qty: float, px: float, cost: float, pnl, reason: str):
+    def _trade(self, session: str, sym: str, side: str, qty: float, px: float, cost: float, pnl, reason: str,
+               ts: int | None = None):
         self.db.execute("INSERT INTO trades (book, ts, session, sym, side, qty, price, cost, pnl, reason) "
                         "VALUES (?,?,?,?,?,?,?,?,?,?)",
-                        (self.id, int(time.time() * 1000), session, sym, side, qty, round(px, 4),
+                        (self.id, ts or int(time.time() * 1000), session, sym, side, qty, round(px, 4),
                          round(cost, 2), None if pnl is None else round(pnl, 2), reason))
 
-    def trade_to(self, session: str, sym: str, target_qty: float, px: float, reason: str, meta: dict | None = None):
-        """Move the position in sym to target_qty at px (buys, sells, covers or flips)."""
+    def trade_to(self, session: str, sym: str, target_qty: float, px: float, reason: str, meta: dict | None = None,
+                 ts: int | None = None):
+        """Move the position in sym to target_qty at px (buys, sells, covers or flips). `ts` (ms): when the
+        trade happened, for one recorded after the fact."""
         if px is None or px <= 0:
             raise ValueError(f"no price for {sym}")
         with self.lock:
@@ -112,7 +123,7 @@ class Book:
                 closed = min(abs(delta), abs(cur))
                 pnl = closed * (px - pos["avg"]) * (1 if cur > 0 else -1) - c
             side = "BUY" if delta > 0 else "SELL"
-            self._trade(session, sym, side, abs(delta), px, c, pnl, reason)
+            self._trade(session, sym, side, abs(delta), px, c, pnl, reason, ts)
             if abs(target_qty) < 1e-9:
                 self.db.execute("DELETE FROM positions WHERE book=? AND sym=?", (self.id, sym))
             else:

@@ -67,10 +67,16 @@
     const sideCell = (o) => `<td class="${o.side === "LONG" ? "up" : "dn"}">${o.side}</td>`;
     const kindCell = (o) => `<td class="muted">${o.kind === "ENGINE" && o.note && o.note.startsWith("engine · ")
       ? "⚙ " + esc(o.note.slice(9)) : KIND[o.kind] || "—"}</td>`;
+    // what an engine trade would make after charges if its stop were hit now
+    const atStop = (o) => (o.engineStop - o.fill_price) * (o.side === "LONG" ? 1 : -1) * o.qty - (o.estCharges || 0);
+    const stopCell = (o) => !o.product ? fmt(o.stop_price) : o.engineStop
+      ? `<span title="Follows the best price and only ever tightens. If hit now: about ${rs(atStop(o))} after charges">${fmt(o.engineStop)}${
+        atStop(o) > 0 ? ` <small class="up">locks ₹${fmt(atStop(o), 0)}</small>` : ""}</span>`
+      : '<span class="muted" title="No stop: closed when the strategy exits">none</span>';
     $("openT").innerHTML = open.length
       ? `<tr><th>Symbol</th><th>From</th><th>Side</th><th>Qty</th><th>Filled</th><th>LTP</th><th>Stop</th><th>Target</th><th>P&amp;L (net)</th><th>R</th><th>Since</th><th></th></tr>` +
         open.map((o) => `<tr><td>${symLink(o.symbol)}</td>${kindCell(o)}${sideCell(o)}<td>${o.qty}</td><td>${fmt(o.fill_price)}</td><td>${fmt(o.ltp)}</td>
-          <td>${fmt(o.stop_price)}</td><td>${fmt(o.target_price)}</td><td class="${cls(o.pnl)}">${rs(o.pnl)}</td><td class="${cls(o.r)}">${rr(o.r)}</td>
+          <td>${stopCell(o)}</td><td>${fmt(o.target_price)}</td><td class="${cls(o.pnl)}">${rs(o.pnl)}</td><td class="${cls(o.r)}">${rr(o.r)}</td>
           <td class="muted">${when(o.filled_at)}</td><td><button class="btn sm" data-close="${o.id}">Close at market</button></td></tr>`).join("")
       : '<tr><td class="empty">No open positions.</td></tr>';
     $("pendT").innerHTML = pend.length
@@ -96,7 +102,7 @@
       : '<tr><td class="empty">Nothing yet. Each suggestion will show here with what the robot did.</td></tr>';
 
     const hist = S.orders.filter((o) => !["OPEN", "PENDING"].includes(o.status));
-    const RC = { TARGET: "up", STOP: "dn", MANUAL: "", ENGINE: "", "SQUARE-OFF 15:20": "amb" };
+    const RC = { TARGET: "up", "PROFIT LOCK": "up", STOP: "dn", MANUAL: "", ENGINE: "", "SQUARE-OFF 15:20": "amb" };
     $("histT").innerHTML = hist.length
       ? `<tr><th>Symbol</th><th>From</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>How</th><th>Charges</th><th>P&amp;L (net)</th><th>R</th><th>Session</th></tr>` +
         hist.map((o) => `<tr class="${o.status !== "CLOSED" ? "thin" : ""}"><td>${symLink(o.symbol)}</td>${kindCell(o)}${sideCell(o)}<td>${o.qty}</td>
@@ -119,11 +125,12 @@
     box.hidden = !E_;
     if (!E_) return;
     const sc = (v) => v == null ? "—" : (v > 0 ? "+" : "") + Number(v).toFixed(1);
-    const ch = (E_.choices || []).filter((c) => c.id !== E_.pick);
+    // the current pick is listed too: ticked, it stays copied after the engine drops it (never twice)
+    const ch = E_.choices || [];
     box.innerHTML = `<span class="muted" style="font:600 10px var(--f-ui);letter-spacing:.1em;text-transform:uppercase">Also copy</span>` +
       ch.map((c) => `<label><input type="checkbox" name="also" value="${esc(c.id)}"${(st.alsoCopy || []).includes(c.id) ? " checked" : ""}> ${esc(c.name)}
-        <span class="muted">· ${esc(c.kind)} · score ${sc(c.score)}</span></label>`).join("") +
-      `<p class="warn">Copied at full size on top of the pick, whatever the engine thinks of it. A negative score means its backtest loses after costs.</p>`;
+        <span class="muted">· ${esc(c.kind)} · score ${sc(c.score)}${c.id === E_.pick ? " · pick now" : ""}</span></label>`).join("") +
+      `<p class="warn">Copied at full size on top of the pick, whatever the engine thinks of it. Tick the current pick to keep it if the engine drops it (it is never copied twice). A negative score means its backtest loses after costs.</p>`;
   }
 
   function fillForm(st) {

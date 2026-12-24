@@ -97,8 +97,8 @@
     // books
     $("books").innerHTML = S.strategies.filter((s) => s.book).map((s) => {
       const bk = s.book, chg = (bk.equity / bk.capital - 1) * 100;
-      const pos = bk.positions.length ? `<div class="tw"><table class="t"><thead><tr><th>Symbol</th><th class="num">Qty</th><th class="num">Avg</th><th class="num">LTP</th><th class="num">P&amp;L</th><th>Since</th></tr></thead><tbody>${
-        bk.positions.map((p) => `<tr><td>${symLink(p.sym)}</td><td class="num">${fmt(p.qty, p.sym === "NIFTY" ? 3 : 0)}</td><td class="num">${fmt(p.avg)}</td><td class="num">${fmt(p.ltp)}</td><td class="num ${cls(p.pnl)}">${rs(p.pnl)}</td><td class="muted">${esc(p.since)}</td></tr>`).join("")
+      const pos = bk.positions.length ? `<div class="tw"><table class="t"><thead><tr><th>Symbol</th><th class="num">Qty</th><th class="num">Avg</th><th class="num">LTP</th><th class="num">Stop</th><th class="num">P&amp;L</th><th>Since</th></tr></thead><tbody>${
+        bk.positions.map((p) => `<tr><td>${symLink(p.sym)}</td><td class="num">${fmt(p.qty, p.sym === "NIFTY" ? 3 : 0)}</td><td class="num">${fmt(p.avg)}</td><td class="num">${fmt(p.ltp)}</td><td class="num">${p.meta && p.meta.stop ? fmt(p.meta.stop) : "—"}</td><td class="num ${cls(p.pnl)}">${rs(p.pnl)}</td><td class="muted">${esc(p.since)}</td></tr>`).join("")
       }</tbody></table></div>` : '<p class="muted" style="margin:6px 0">No open positions.</p>';
       const tr = bk.trades.length ? `<div class="tw"><table class="t"><thead><tr><th>When</th><th>Symbol</th><th>Side</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Cost</th><th class="num">P&amp;L</th><th>Why</th></tr></thead><tbody>${
         bk.trades.slice(0, 25).map((t) => `<tr><td class="muted">${when(t.ts)}</td><td>${symLink(t.sym)}</td><td>${esc(t.side)}</td><td class="num">${fmt(t.qty, t.sym === "NIFTY" ? 3 : 0)}</td><td class="num">${fmt(t.price)}</td><td class="num">${fmt(t.cost)}</td><td class="num ${cls(t.pnl)}">${t.pnl == null ? "—" : rs(t.pnl)}</td><td class="wrap muted">${esc(t.reason)}</td></tr>`).join("")

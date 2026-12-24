@@ -100,7 +100,7 @@ The engine follows the best score above zero, or holds cash when nothing qualifi
 | 12-1 momentum | swing, monthly | shares |
 | RSI-2 pullback | swing | stock futures |
 | 55-day breakout, 3×ATR trailing stop | swing | stock futures |
-| NIFTY noise-area momentum (Zarattini, Aziz & Barbon, 2024) | intraday | index futures |
+| NIFTY noise-area momentum (Zarattini, Aziz & Barbon, 2024), trailing stop | intraday | index futures |
 | Top/bottom-10 movers (the noise-area rule on single stocks) | intraday | stock futures |
 | Order-block retest | intraday | judged on Auto Paper's live results |
 
@@ -192,6 +192,9 @@ NSE F&O data from Upstox. In short, most ideas don't survive costs:
 | Opening-range breakouts, VWAP pullbacks, gap plays, prior-day high/low breaks | none beat costs reliably |
 | Breakeven or trailing stops on the order-block setup | slightly worse |
 | NIFTY noise-area momentum | **slight edge:** about +3% a year on notional, held up out of sample (t ≈ 0.9) |
+| A trailing stop on it (half the average daily range) | similar return, about half the drawdown; now used |
+| Plus a profit lock (from ₹2,000 per ₹10 lakh, keep 40% of the best profit) | wins more often (62%), but the return falls to about +1% a year; in use by choice |
+| Trailing stops on the top/bottom-10 movers | worse in all 14 versions; not used |
 | 12-1 momentum, liquid F&O stocks | beat the basket out of sample (about +0.9% a month), but mostly via market beta |
 | RSI-2 pullbacks, 55-day breakouts, 1-week / 1-month reversal | no edge |
 | Noise-area rule on single stocks, or on the day's top/bottom-10 movers | about −0.07% per trade |

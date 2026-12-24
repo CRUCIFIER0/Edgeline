@@ -96,7 +96,9 @@
           <li>The <a href="/app/engine">strategy engine</a> picks the strategy with the strongest proven edge (or cash).</li>
           <li>This account copies that strategy's paper book: the same stocks or NIFTY, the same side, sized to this account's equity, bought and sold at live prices within seconds of the strategy's own trades.</li>
           <li>Positions are held as long as the strategy holds them (overnight for swing strategies); when the pick changes or goes to cash, what no longer belongs is closed.</li>
-          <li>Strategies ticked under <i>Also copy</i> are copied the same way, at full size, on top of the pick, whether or not the engine rates them.</li>
+          <li>Exits are the strategy's own. NIFTY noise-area has a trailing stop, shown under <i>Stop</i>: half of NIFTY's average daily range behind the best price. Once an index trade is ₹2,000 up after charges (per ₹10 lakh), the stop also keeps at least 40% of the best profit so far. It only ever tightens. The movers have no stop: they close on a reversal or at 15:18.</li>
+          <li>If the server was off at 15:18, missed closes are filled in from that day's candles at the next start.</li>
+          <li>Strategies ticked under <i>Also copy</i> are copied the same way, at full size, on top of the pick, whether or not the engine rates them. Tick the current pick as well to keep copying it if the engine drops it; it is never copied twice.</li>
           <li>Order-block alerts are ignored in this mode; the rules below apply to order-block mode only. Closed trades go to the <a href="/app/journal?mode=paper">journal</a> tagged <i>auto</i>.</li>
         </ol>
         <ol class="how" id="howOB">

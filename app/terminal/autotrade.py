@@ -22,6 +22,7 @@ import threading
 import time
 from pathlib import Path
 
+from ..engine.strategies import CAUGHT_UP
 from . import engine as E
 from .paper import DB as PAPER_DB, LEVERAGE, PaperBroker
 
@@ -142,6 +143,10 @@ class AutoTrader:
         """Follow the engine (in engine mode) and cancel limits that waited longer than the timeout."""
         now = now or time.time()
         try:
+            self.catch_up(now)
+        except Exception:
+            log.exception("auto trader: catching up with the engine failed")
+        try:
             self.follow(now)
         except Exception:
             log.exception("auto trader: following the engine failed")
@@ -186,6 +191,32 @@ class AutoTrader:
                     out[(sym, sid)] = ("LONG" if p["qty"] > 0 else "SHORT", q, book.product)
         return pick, out
 
+    def catch_up(self, now: float | None = None) -> int:
+        """Close copies of trades the engine settled after the fact (its exit was missed because the server
+        was off), at the engine's price and time. Works with the market closed too."""
+        eng, s = self.engine, self.settings()
+        if eng is None or s["mode"] != "engine" or not s["enabled"]:
+            return 0
+        by_note = {f"engine · {st.name}": sid for sid, st in eng.strats.items() if sid in eng.books}
+        n = 0
+        with self.broker.lock:
+            rows = [dict(r) for r in self.db.execute(
+                "SELECT * FROM orders WHERE product IS NOT NULL AND status='OPEN'")]
+            for o in rows:
+                sid = by_note.get(o.get("note") or "")
+                if not sid:
+                    continue
+                book = eng.books[sid]
+                t = book.last_trade(o["symbol"], CAUGHT_UP + "%", o["session"], o["filled_at"] or 0)
+                if not t or o["symbol"] in book.positions() or t["side"] != ("SELL" if o["side"] == "LONG" else "BUY"):
+                    continue
+                self.broker._exit(o, t["price"], self._how(t["reason"]), t["ts"] / 1000)
+                self._log(o["symbol"], "ENGINE", o["side"], "CLOSED",
+                          f"{eng.strats[sid].name}: {t['reason'][len(CAUGHT_UP):]}; closed at ₹{t['price']:,.2f}",
+                          o["id"], None, now)
+                n += 1
+        return n
+
     def follow(self, now: float | None = None, force_open: bool = False) -> int:
         """Make the engine-mode positions match the books this account copies (the pick plus "alsoCopy").
         Orders are matched to their book by their note. Returns the number of orders sent."""
@@ -221,10 +252,10 @@ class AutoTrader:
             why = ("auto trading switched back to order blocks" if s["mode"] != "engine" else
                    (f"stopped copying {oname}: " + ("engine is in cash" if pick == "cash" else
                                                     f"engine's pick is {pick_name}")) if src not in sources else
-                   f"{oname} exited {o['symbol']}" if not t else f"{oname} turned {t[0].lower()}")
+                   f"{oname} exited {o['symbol']}{self._exit_note(src, o['symbol'])}" if not t else f"{oname} turned {t[0].lower()}")
             try:
                 if o["status"] == "OPEN":
-                    if self.broker.close(o["id"], "ENGINE"):
+                    if self.broker.close(o["id"], self._how(why)):
                         self._log(o["symbol"], "ENGINE", o["side"], "CLOSED", why, o["id"], None, now)
                         sent += 1
                 elif self.broker.cancel(o["id"], why):
@@ -248,6 +279,17 @@ class AutoTrader:
                       res["id"], None, now, {"pick": pick, "book": sid, "qty": qty, "product": product})
             sent += 1
         return sent
+
+    @staticmethod
+    def _how(why: str) -> str:
+        """The exit label of an engine copy, from the engine's reason."""
+        return "PROFIT LOCK" if "profit lock" in why else "TRAIL" if "trailing stop" in why else "ENGINE"
+
+    def _exit_note(self, sid: str, sym: str) -> str:
+        """Why the engine's book got out, for the activity log: ' (trailing stop 25,373 hit ...)'."""
+        t = self.engine.books[sid].last_trade(sym) if self.engine and sid in self.engine.books else None
+        why = ((t or {}).get("reason") or "").split(": ", 1)[-1]
+        return f" ({why})" if why else ""
 
     def _log(self, sym, kind, side, action, reason, oid, aid, now=None, detail=None) -> None:
         now = now or time.time()
@@ -353,8 +395,16 @@ class AutoTrader:
         orders = self.broker.orders()
         kinds = {r["order_id"]: r["kind"] for r in self.db.execute(
             "SELECT order_id, kind FROM decisions WHERE action='PLACED' AND order_id IS NOT NULL")}
+        stops = {}                              # engine copies: the book's live trailing stop
+        if self.engine is not None:
+            for sid, b in self.engine.books.items():
+                for sym, p in b.positions().items():
+                    if (p["meta"] or {}).get("stop"):
+                        stops[(f"engine · {self.engine.strats[sid].name}", sym)] = p["meta"]["stop"]
         for o in orders:
             o["kind"] = kinds.get(o["id"])
+            if o["status"] == "OPEN" and o.get("product"):
+                o["engineStop"] = stops.get((o.get("note"), o["symbol"]))
         eng = None
         if self.engine is not None:
             pick = self.engine.row()["pick"] or "cash"
